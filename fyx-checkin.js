@@ -27,6 +27,7 @@ if (typeof $request !== 'undefined' && $request.headers) {
 } else {
   const saved = $prefs.valueForKey(KEY)
   if (!saved) {
+    console.log('丰云行签到：还没有凭证，先打开丰云行进一次签到页抓取凭证')
     $notify('丰云行签到', '还没有凭证', '先打开丰云行进一次签到页抓取凭证')
     $done()
   } else {
@@ -39,6 +40,28 @@ if (typeof $request !== 'undefined' && $request.headers) {
       Origin: 'https://carapp.gtmc.com.cn',
       Referer: 'https://carapp.gtmc.com.cn/',
     })
+    const now = new Date()
+    const pad = n => String(n).padStart(2, '0')
+    const stamp =
+      now.getFullYear() + '/' + pad(now.getMonth() + 1) + '/' + pad(now.getDate()) +
+      ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds())
+    const phone = parsed.phone || parsed.Phone || ''
+    const masked = phone ? phone.slice(0, 3) + '****' + phone.slice(-4) : ''
+    const log = result => {
+      console.log('⌚ ' + stamp)
+      console.log('')
+      console.log('ℹ️ 日志等级：INFO')
+      console.log('')
+      console.log('用户信息：' + (parsed.userid || parsed.userId || '') + (masked ? ' - ' + masked : ''))
+      console.log('')
+      console.log('▼ 📣 系统通知：')
+      console.log('丰云行')
+      if (masked) console.log(masked)
+      console.log((now.getMonth() + 1) + '月' + now.getDate() + '日，' + result)
+      console.log('{}')
+      console.log('')
+      console.log('🚩 执行结束！')
+    }
     $task.fetch({ url: URL, method: 'POST', headers, body: JSON.stringify(bodyObj) }).then(
       resp => {
         let msg = 'HTTP ' + resp.statusCode
@@ -46,13 +69,16 @@ if (typeof $request !== 'undefined' && $request.headers) {
           const data = JSON.parse(resp.body)
           const code = data.header && data.header.code
           const text = (data.header && data.header.message) || ''
-          msg = code === 10000000 ? '签到成功' : '返回 ' + code + ' ' + text
+          msg = code === 10000000 ? '签到成功 🎉' : '签到失败，返回 ' + code + ' ' + text
         } catch (e) {}
+        log(msg)
         $notify('丰云行签到', msg, '')
         $done()
       },
       err => {
-        $notify('丰云行签到', '请求失败', String(err && err.error ? err.error : err))
+        const msg = '请求失败：' + String(err && err.error ? err.error : err)
+        log(msg)
+        $notify('丰云行签到', msg, '')
         $done()
       }
     )
